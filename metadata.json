@@ -1,0 +1,6 @@
+{
+  "name": "Shriharsh Xerox & Multi Services",
+  "description": "Bilingual Marathi & English business website for Shriharsh Xerox & Multi Services in Bhokarad, Kothara, Bhokardan, Jalna — Xerox, printing, online citizen forms, agriculture schemes, and 7/12 land records.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

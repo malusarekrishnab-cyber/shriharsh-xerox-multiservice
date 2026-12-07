@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "Category": {
+      "title": "ServiceCategory",
+      "description": "Category grouping services offered at Shriharsh Xerox & Multi Services",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "number": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "name": { "type": "object", "description": "Bilingual name {mr, en}" },
+        "shortDesc": { "type": "object", "description": "Bilingual short description {mr, en}" },
+        "image": { "type": "string", "maxLength": 2000 },
+        "imageAlt": { "type": "object", "description": "Bilingual alt text {mr, en}" },
+        "active": { "type": "boolean" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "number", "name", "shortDesc", "active", "order", "createdAt", "updatedAt"]
+    },
+    "Service": {
+      "title": "ServiceItem",
+      "description": "Digital or printing service managed in the Admin Dashboard",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-z0-9\\-]+$" },
+        "categoryId": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "object", "description": "Bilingual name {mr, en}" },
+        "summary": { "type": "object", "description": "Bilingual summary {mr, en}" },
+        "details": { "type": "object", "description": "Bilingual full details {mr, en}" },
+        "processingInstructions": { "type": "object", "description": "Bilingual processing instructions {mr, en}" },
+        "documentsRequired": { "type": "array", "description": "List of bilingual documents" },
+        "keywords": { "type": "array", "description": "Search keywords" },
+        "searchTokens": { "type": "array", "description": "Normalized lowercase tokens for Firestore array-contains-any search" },
+        "imageUrl": { "type": "string", "maxLength": 2000 },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "availabilityStatus": {
+          "type": "string",
+          "enum": ["available", "unavailable", "temporarily-closed", "coming-soon", "on-hold"]
+        },
+        "priceMode": {
+          "type": "string",
+          "enum": ["unset", "fixed", "starting", "free", "contact", "custom"]
+        },
+        "priceAmount": { "type": "number" },
+        "priceLabel": { "type": "string", "maxLength": 120 },
+        "requiresOfficialAuthorization": { "type": "boolean" },
+        "authorizationNote": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "slug",
+        "categoryId",
+        "name",
+        "summary",
+        "details",
+        "documentsRequired",
+        "keywords",
+        "featured",
+        "active",
+        "availabilityStatus",
+        "priceMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DynamicForm": {
+      "title": "DynamicForm",
+      "description": "Customer intake form created via the Admin Forms Builder",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "object" },
+        "description": { "type": "object" },
+        "active": { "type": "boolean" },
+        "linkedServiceId": { "type": "string", "maxLength": 100 },
+        "fields": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "active", "fields", "createdAt", "updatedAt"]
+    },
+    "FormSubmission": {
+      "title": "FormSubmission",
+      "description": "Customer response submitted to an active dynamic form",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "formId": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "formTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 8, "maxLength": 25 },
+        "responses": { "type": "array" },
+        "status": { "type": "string", "enum": ["pending", "in-progress", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "formId", "formTitle", "customerName", "customerPhone", "responses", "status", "createdAt", "updatedAt"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Customer service enquiry submitted via website",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceNumber": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 25 },
+        "village": { "type": "string", "maxLength": 120 },
+        "serviceName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "in-progress", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referenceNumber", "name", "phone", "serviceName", "status", "createdAt", "updatedAt"]
+    },
+    "ServiceTracking": {
+      "title": "ServiceTracking",
+      "description": "Non-PII public lookup record for service status tracking by reference number",
+      "type": "object",
+      "properties": {
+        "referenceNumber": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "applicantLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "serviceName": { "type": "object" },
+        "stage": { "type": "string", "enum": ["received", "document-check", "portal-submitted", "ready-for-pickup"] },
+        "remarks": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceNumber", "applicantLabel", "serviceName", "stage", "remarks", "updatedAt"]
+    },
+    "BusinessSettings": {
+      "title": "BusinessSettings",
+      "description": "Publicly readable shop profile configured by admins",
+      "type": "object",
+      "properties": {
+        "marathiName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "englishName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "object" },
+        "address": { "type": "object" },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "logoUrl": { "type": "string", "maxLength": 2000 },
+        "shopImages": { "type": "array" },
+        "googleMapsLink": { "type": "string", "maxLength": 1000 },
+        "aadhaarAuthorized": { "type": "boolean" },
+        "openingHoursPlaceholderNote": { "type": "object" },
+        "openingHours": { "type": "array" },
+        "mapLocation": { "type": "object" },
+        "socialLinks": { "type": "object" },
+        "holidayNotice": { "type": "object", "description": "Optional shop holiday announcement {enabled, message, dateLabel}" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["marathiName", "englishName", "address", "openingHours", "updatedAt"]
+    },
+    "WebsiteContent": {
+      "title": "WebsiteContent",
+      "description": "Editable public website copy, hero banner, about, FAQ, announcements, and promo banners",
+      "type": "object",
+      "properties": {
+        "heroTitle": { "type": "object" },
+        "heroSubtitle": { "type": "object" },
+        "heroBannerUrl": { "type": "string", "maxLength": 2000 },
+        "aboutTitle": { "type": "object" },
+        "aboutSubtitle": { "type": "object" },
+        "servicesSectionTitle": { "type": "object" },
+        "servicesSectionSubtitle": { "type": "object" },
+        "contactSectionTitle": { "type": "object" },
+        "contactSectionSubtitle": { "type": "object" },
+        "footerTagline": { "type": "object" },
+        "footerDisclaimer": { "type": "object" },
+        "announcement": { "type": "object" },
+        "promotionalBanner": { "type": "object" },
+        "notices": { "type": "array", "description": "Notice board entries (max 15)" },
+        "faqItems": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroTitle", "heroSubtitle", "aboutTitle", "footerTagline", "faqItems", "updatedAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Email subscriber for government scheme & office updates",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 180 },
+        "language": { "type": "string", "enum": ["mr", "en"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "language", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable admin audit log entry",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "adminEmail": { "type": "string", "minLength": 5, "maxLength": 180 },
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "summary", "adminEmail", "adminUid", "createdAt"]
+    },
+    "AdminAllowlistDoc": {
+      "title": "AdminAllowlistDoc",
+      "description": "Optional UID-keyed admin record",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 180 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "AiSettings": {
+      "title": "AiSettings",
+      "description": "Non-secret Gemini AI feature toggles, allowed model choice, and daily request caps",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "publicChatbotEnabled": { "type": "boolean" },
+        "model": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.1-flash-lite"] },
+        "adminDailyLimit": { "type": "number" },
+        "publicDailyLimit": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "publicChatbotEnabled", "model", "adminDailyLimit", "publicDailyLimit", "updatedAt"]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Admin-managed customer testimonial stored in Firestore and shown live on the public website",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "feedback": { "type": "string", "minLength": 3, "maxLength": 1500 },
+        "rating": { "type": "number" },
+        "areaId": { "type": "string", "enum": ["kothara", "bhokarad", "bhokardan"] },
+        "role": { "type": "string", "maxLength": 100 },
+        "location": { "type": "string", "maxLength": 160 },
+        "serviceUsed": { "type": "string", "maxLength": 160 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "customerName", "feedback", "rating", "active", "createdAt", "updatedAt"]
+    },
+    "SeoSettings": {
+      "title": "SeoSettings",
+      "description": "Dynamic page titles, meta descriptions, and local SEO keywords managed in Admin Dashboard",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "object", "description": "Bilingual site brand name {mr, en}" },
+        "metaKeywords": { "type": "string", "maxLength": 600 },
+        "serviceDetailSuffix": { "type": "object", "description": "Bilingual page title suffix for service detail pages {mr, en}" },
+        "pages": { "type": "object", "description": "Per-page bilingual title and description meta tags {home, services, forms, contact}" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteName", "pages", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Service categories (public read, admin write)"
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Services catalog (public reads active services, admin full CRUD)"
+    },
+    "/forms/{formId}": {
+      "schema": { "$ref": "#/entities/DynamicForm" },
+      "description": "Dynamic enquiry forms (public reads active forms, admin full CRUD)"
+    },
+    "/formSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/FormSubmission" },
+      "description": "Dynamic form customer submissions (public create, admin read/update/delete)"
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Customer contact enquiries (public create, admin read/update/delete)"
+    },
+    "/serviceTracking/{trackingId}": {
+      "schema": { "$ref": "#/entities/ServiceTracking" },
+      "description": "Non-PII status tracking lookup by reference number"
+    },
+    "/siteConfig/{docId}": {
+      "schema": { "$ref": "#/entities/BusinessSettings" },
+      "description": "Business info, website content, AI settings, and SEO meta config (public get, admin write)"
+    },
+    "/newsletterSubscribers/{subId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Footer newsletter email subscriptions (public create, admin read/delete)"
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable admin operation logs (admin read/create only)"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminAllowlistDoc" },
+      "description": "Admin role allowlist documents"
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Admin-curated customer testimonials (public reads active testimonials, admin full CRUD)"
+    }
+  }
+}

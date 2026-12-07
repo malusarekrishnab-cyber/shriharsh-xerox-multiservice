@@ -1,0 +1,399 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        (request.auth.token.email is string && request.auth.token.email.lower() in [
+          // BEGIN_ENV_ADMIN_ALLOWLIST
+          'malusarekrishnab@gmail.com',
+          'shriharshxerox.admin@gmail.com'
+        // END_ENV_ADMIN_ALLOWLIST
+        ]) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBilingualMap(val, maxLen) {
+      return val is map &&
+        val.keys().hasAll(['mr', 'en']) &&
+        val.keys().hasOnly(['mr', 'en']) &&
+        val.mr is string && val.mr.size() <= maxLen &&
+        val.en is string && val.en.size() <= maxLen;
+    }
+
+    // Entity validation blueprints
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'number', 'name', 'shortDesc', 'active', 'order', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'number', 'name', 'shortDesc', 'image', 'imageAlt', 'active', 'order', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.number is string && data.number.size() >= 1 && data.number.size() <= 10 &&
+        isBilingualMap(data.name, 160) &&
+        isBilingualMap(data.shortDesc, 400) &&
+        (!('image' in data) || (data.image is string && data.image.size() <= 150000)) &&
+        (!('imageAlt' in data) || isBilingualMap(data.imageAlt, 250)) &&
+        data.active is bool &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'categoryId', 'name', 'summary', 'details',
+          'documentsRequired', 'keywords', 'featured', 'active',
+          'availabilityStatus', 'priceMode', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'categoryId', 'name', 'summary', 'details',
+          'processingInstructions', 'documentsRequired', 'keywords', 'searchTokens',
+          'imageUrl', 'featured', 'active', 'availabilityStatus',
+          'priceMode', 'priceAmount', 'priceLabel',
+          'requiresOfficialAuthorization', 'authorizationNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        isValidId(data.categoryId) &&
+        isBilingualMap(data.name, 180) &&
+        isBilingualMap(data.summary, 400) &&
+        isBilingualMap(data.details, 2500) &&
+        (!('processingInstructions' in data) || isBilingualMap(data.processingInstructions, 2000)) &&
+        data.documentsRequired is list && data.documentsRequired.size() <= 20 &&
+        (data.documentsRequired.size() == 0 || isBilingualMap(data.documentsRequired[0], 250)) &&
+        data.keywords is list && data.keywords.size() <= 25 &&
+        (data.keywords.size() == 0 || (data.keywords[0] is string && data.keywords[0].size() <= 60)) &&
+        (!('searchTokens' in data) || (
+          data.searchTokens is list && data.searchTokens.size() <= 80 &&
+          (data.searchTokens.size() == 0 || (data.searchTokens[0] is string && data.searchTokens[0].size() <= 60))
+        )) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 150000)) &&
+        data.featured is bool &&
+        data.active is bool &&
+        data.availabilityStatus in ['available', 'unavailable', 'temporarily-closed', 'coming-soon', 'on-hold'] &&
+        data.priceMode in ['unset', 'fixed', 'starting', 'free', 'contact', 'custom'] &&
+        (!('priceAmount' in data) || (data.priceAmount is number && data.priceAmount >= 0 && data.priceAmount <= 1000000)) &&
+        (!('priceLabel' in data) || (data.priceLabel is string && data.priceLabel.size() <= 120)) &&
+        (!('requiresOfficialAuthorization' in data) || data.requiresOfficialAuthorization is bool) &&
+        (!('authorizationNote' in data) || isBilingualMap(data.authorizationNote, 400)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidForm(data) {
+      return data.keys().hasAll(['id', 'title', 'description', 'active', 'fields', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'title', 'description', 'active', 'linkedServiceId', 'fields', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isBilingualMap(data.title, 180) &&
+        isBilingualMap(data.description, 800) &&
+        data.active is bool &&
+        (!('linkedServiceId' in data) || (data.linkedServiceId is string && data.linkedServiceId.size() <= 100)) &&
+        data.fields is list && data.fields.size() <= 30 &&
+        (data.fields.size() == 0 || (
+          data.fields[0] is map &&
+          data.fields[0].keys().hasAll(['id', 'label', 'type', 'required', 'order'])
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFormSubmission(data) {
+      return data.keys().hasAll(['id', 'formId', 'formTitle', 'customerName', 'customerPhone', 'responses', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'formId', 'formTitle', 'customerName', 'customerPhone', 'responses', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.formId) &&
+        data.formTitle is string && data.formTitle.size() >= 1 && data.formTitle.size() <= 200 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.customerPhone is string && data.customerPhone.size() >= 8 && data.customerPhone.size() <= 25 &&
+        data.responses is list && data.responses.size() <= 30 &&
+        data.status in ['pending', 'in-progress', 'completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll(['id', 'referenceNumber', 'name', 'phone', 'serviceName', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'referenceNumber', 'name', 'phone', 'village', 'serviceName', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.referenceNumber is string && data.referenceNumber.size() >= 3 && data.referenceNumber.size() <= 40 && data.referenceNumber.matches('^[A-Z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 25 &&
+        (!('village' in data) || (data.village is string && data.village.size() <= 120)) &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 160 &&
+        (!('message' in data) || (data.message is string && data.message.size() <= 2000)) &&
+        data.status in ['pending', 'in-progress', 'completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServiceTracking(data) {
+      return data.keys().hasAll(['referenceNumber', 'applicantLabel', 'serviceName', 'stage', 'remarks', 'updatedAt']) &&
+        data.keys().hasOnly(['referenceNumber', 'applicantLabel', 'serviceName', 'stage', 'remarks', 'updatedAt']) &&
+        data.referenceNumber is string && data.referenceNumber.size() >= 3 && data.referenceNumber.size() <= 40 && data.referenceNumber.matches('^[A-Z0-9\\-]+$') &&
+        data.applicantLabel is string && data.applicantLabel.size() >= 1 && data.applicantLabel.size() <= 120 &&
+        isBilingualMap(data.serviceName, 180) &&
+        data.stage in ['received', 'document-check', 'portal-submitted', 'ready-for-pickup'] &&
+        isBilingualMap(data.remarks, 500) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBusinessConfig(data) {
+      return data.keys().hasAll(['marathiName', 'englishName', 'address', 'openingHours', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'marathiName', 'englishName', 'description', 'address', 'phone',
+          'whatsappNumber', 'email', 'logoUrl', 'shopImages', 'googleMapsLink',
+          'aadhaarAuthorized', 'openingHoursPlaceholderNote', 'openingHours',
+          'mapLocation', 'socialLinks', 'holidayNotice', 'updatedAt'
+        ]) &&
+        data.marathiName is string && data.marathiName.size() >= 1 && data.marathiName.size() <= 160 &&
+        data.englishName is string && data.englishName.size() >= 1 && data.englishName.size() <= 160 &&
+        (!('description' in data) || isBilingualMap(data.description, 1000)) &&
+        isBilingualMap(data.address, 400) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 40)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 150000)) &&
+        (!('shopImages' in data) || (data.shopImages is list && data.shopImages.size() <= 10)) &&
+        (!('googleMapsLink' in data) || (data.googleMapsLink is string && data.googleMapsLink.size() <= 1000)) &&
+        (!('aadhaarAuthorized' in data) || data.aadhaarAuthorized is bool) &&
+        (!('openingHoursPlaceholderNote' in data) || isBilingualMap(data.openingHoursPlaceholderNote, 400)) &&
+        data.openingHours is list && data.openingHours.size() <= 10 &&
+        (!('mapLocation' in data) || data.mapLocation is map) &&
+        (!('socialLinks' in data) || data.socialLinks is map) &&
+        (!('holidayNotice' in data) || data.holidayNotice is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWebsiteContent(data) {
+      return data.keys().hasAll(['heroTitle', 'heroSubtitle', 'aboutTitle', 'footerTagline', 'faqItems', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'heroTitle', 'heroSubtitle', 'heroBannerUrl', 'aboutTitle', 'aboutSubtitle',
+          'servicesSectionTitle', 'servicesSectionSubtitle',
+          'contactSectionTitle', 'contactSectionSubtitle',
+          'footerTagline', 'footerDisclaimer',
+          'announcement', 'promotionalBanner', 'notices', 'faqItems', 'updatedAt'
+        ]) &&
+        isBilingualMap(data.heroTitle, 250) &&
+        isBilingualMap(data.heroSubtitle, 800) &&
+        (!('heroBannerUrl' in data) || (data.heroBannerUrl is string && data.heroBannerUrl.size() <= 150000)) &&
+        isBilingualMap(data.aboutTitle, 250) &&
+        (!('aboutSubtitle' in data) || isBilingualMap(data.aboutSubtitle, 1200)) &&
+        (!('servicesSectionTitle' in data) || isBilingualMap(data.servicesSectionTitle, 250)) &&
+        (!('servicesSectionSubtitle' in data) || isBilingualMap(data.servicesSectionSubtitle, 600)) &&
+        (!('contactSectionTitle' in data) || isBilingualMap(data.contactSectionTitle, 250)) &&
+        (!('contactSectionSubtitle' in data) || isBilingualMap(data.contactSectionSubtitle, 600)) &&
+        isBilingualMap(data.footerTagline, 500) &&
+        (!('footerDisclaimer' in data) || isBilingualMap(data.footerDisclaimer, 600)) &&
+        (!('announcement' in data) || data.announcement is map) &&
+        (!('promotionalBanner' in data) || data.promotionalBanner is map) &&
+        (!('notices' in data) || (data.notices is list && data.notices.size() <= 15)) &&
+        data.faqItems is list && data.faqItems.size() <= 30 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAiConfig(data) {
+      return data.keys().hasAll(['enabled', 'publicChatbotEnabled', 'model', 'adminDailyLimit', 'publicDailyLimit', 'updatedAt']) &&
+        data.keys().hasOnly(['enabled', 'publicChatbotEnabled', 'model', 'adminDailyLimit', 'publicDailyLimit', 'updatedAt']) &&
+        data.enabled is bool &&
+        data.publicChatbotEnabled is bool &&
+        data.model in ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] &&
+        data.adminDailyLimit is number && data.adminDailyLimit >= 1 && data.adminDailyLimit <= 5000 &&
+        data.publicDailyLimit is number && data.publicDailyLimit >= 1 && data.publicDailyLimit <= 5000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNewsletter(data) {
+      return data.keys().hasAll(['email', 'language', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'language', 'createdAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 180 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.language in ['mr', 'en'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['action', 'summary', 'adminEmail', 'adminUid', 'createdAt']) &&
+        data.keys().hasOnly(['action', 'summary', 'adminEmail', 'adminUid', 'targetId', 'createdAt']) &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 60 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+        data.adminEmail is string && data.adminEmail.size() >= 5 && data.adminEmail.size() <= 180 &&
+        data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+        (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTestimonial(data) {
+      return data.keys().hasAll(['id', 'customerName', 'feedback', 'rating', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'customerName', 'feedback', 'rating', 'areaId', 'role', 'location', 'serviceUsed', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.feedback is string && data.feedback.size() >= 3 && data.feedback.size() <= 1500 &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        (!('areaId' in data) || data.areaId in ['kothara', 'bhokarad', 'bhokardan']) &&
+        (!('role' in data) || (data.role is string && data.role.size() <= 100)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 160)) &&
+        (!('serviceUsed' in data) || (data.serviceUsed is string && data.serviceUsed.size() <= 160)) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSeoPageMeta(page) {
+      return page is map &&
+        page.keys().hasAll(['title', 'description']) &&
+        page.keys().hasOnly(['title', 'description']) &&
+        isBilingualMap(page.title, 200) &&
+        isBilingualMap(page.description, 450);
+    }
+
+    function isValidSeoConfig(data) {
+      return data.keys().hasAll(['siteName', 'pages', 'updatedAt']) &&
+        data.keys().hasOnly(['siteName', 'metaKeywords', 'serviceDetailSuffix', 'pages', 'updatedAt']) &&
+        isBilingualMap(data.siteName, 160) &&
+        (!('metaKeywords' in data) || (data.metaKeywords is string && data.metaKeywords.size() <= 600)) &&
+        (!('serviceDetailSuffix' in data) || isBilingualMap(data.serviceDetailSuffix, 160)) &&
+        data.pages is map &&
+        data.pages.keys().hasAll(['home', 'services', 'forms', 'contact']) &&
+        data.pages.keys().hasOnly(['home', 'services', 'forms', 'contact']) &&
+        isValidSeoPageMeta(data.pages.home) &&
+        isValidSeoPageMeta(data.pages.services) &&
+        isValidSeoPageMeta(data.pages.forms) &&
+        isValidSeoPageMeta(data.pages.contact) &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collections
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /forms/{formId} {
+      allow get: if isValidId(formId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(formId) && isValidForm(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(formId) && isValidForm(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(formId);
+    }
+
+    match /formSubmissions/{submissionId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(submissionId) && isValidFormSubmission(incoming()) &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/forms/$(incoming().formId)) &&
+        get(/databases/$(database)/documents/forms/$(incoming().formId)).data.active == true;
+      allow update: if isAdmin() && isValidId(submissionId) && isValidFormSubmission(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    match /enquiries/{enquiryId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(enquiryId) && isValidEnquiry(incoming()) &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(enquiryId) && isValidEnquiry(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(enquiryId);
+    }
+
+    match /serviceTracking/{trackingId} {
+      allow get: if isValidId(trackingId);
+      allow list: if isAdmin();
+      allow create: if isValidId(trackingId) && isValidServiceTracking(incoming()) &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().stage == 'received');
+      allow update: if isAdmin() && isValidId(trackingId) && isValidServiceTracking(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(trackingId);
+    }
+
+    match /siteConfig/{docId} {
+      allow get: if docId in ['business', 'content', 'ai', 'seo'] || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && (
+        (docId == 'business' && isValidBusinessConfig(incoming()) && incoming().updatedAt == request.time) ||
+        (docId == 'content' && isValidWebsiteContent(incoming()) && incoming().updatedAt == request.time) ||
+        (docId == 'ai' && isValidAiConfig(incoming()) && incoming().updatedAt == request.time) ||
+        (docId == 'seo' && isValidSeoConfig(incoming()) && incoming().updatedAt == request.time)
+      );
+      allow delete: if false;
+    }
+
+    match /newsletterSubscribers/{subId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isValidId(subId) && isValidNewsletter(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+    }
+
+    match /activity_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidActivityLog(incoming()) &&
+        incoming().adminUid == request.auth.uid &&
+        incoming().adminEmail.lower() == request.auth.token.email.lower() &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(testimonialId) && isValidTestimonial(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(testimonialId) && isValidTestimonial(incoming()) &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(testimonialId);
+    }
+  }
+}

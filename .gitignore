@@ -1,0 +1,17 @@
+# Dependencies & build outputs
+node_modules/
+build/
+dist/
+dev-dist/
+coverage/
+
+# Environment & secrets (never commit .env files)
+.env
+.env.*
+!.env.example
+
+# Editor, OS, and workspace caches
+.DS_Store
+*.log
+.aistudio/
+.gmp_cache/
